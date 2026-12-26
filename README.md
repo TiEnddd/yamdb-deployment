@@ -1,140 +1,58 @@
-# API для проекта YaMDB в контейнере Docker
-![example workflow](https://github.com/GlebOlegovich/yamdb_final/actions/workflows/yamdb_workflow.yml/badge.svg)
+# YaMDb · Развёртывание REST API
 
-### Адрес сайта
-http:/51.250.64.176/redoc/
+Учебный командный проект. Пользователи оставляют отзывы о произведениях и выставляют оценки. Этот репозиторий показывает, как устроены контейнеры и автоматизация доставки приложения.
 
+## Как проходит запрос
 
-### Возможности проекта
-Представляет собой расширение возможностей проекта YaMDB для совершения удаленных операций.   
-Благодаря этому проекту зарегистрированные и аутентифицированные пользователи получают 
-возможность оставлять рецензии на произведения различных категорий, 
-комментировать рецензии других пользователей,просматривать сформированные на основе оценок рейтинги произведений. 
-Сайт не предоставляет прямой доступ или ссылки для ознакомления непосредственно с произведениями.
-### Расширение функциональности
-Функционал проекта адаптирован для использования PostgreSQL и развертывания в контейнерах Docker. Используются инструменты CI и CD.
+[Nginx](infra/nginx/default.conf) принимает HTTP-запрос на порту 80 и передаёт запросы к API сервису web. Django работает с PostgreSQL через внутреннюю сеть Compose. Nginx и web используют общие тома для статики и загруженных файлов.
 
-Проект развернут по адресу: http://localhost:8000/redoc/
+## Локальный запуск
 
-Может быть недоступно в связи с прекращением обслуживания.
-## Технологии
- - Python 3.7
- - Django 2.2.16
- - REST Framework 3.12.4
- - PyJWT 2.1.0
- - Django filter 21.1
- - Gunicorn 20.0.4
- - PostgreSQL 12.2
- - Docker 20.10.2
- - подробнее см. прилагаемый файл зависимостей requrements.txt
-## Установка
-### Шаблон описания файла .env
- - DB_ENGINE=django.db.backends.postgresql
- - DB_NAME=postgres
- - POSTGRES_USER=postgres
- - POSTGRES_PASSWORD=postgres
- - DB_HOST=db
- - DB_PORT=5432
- - SECRET_KEY=<секретный ключ проекта django>
-### Инструкции для развертывания и запуска приложения
-для Linux-систем все команды необходимо выполнять от имени администратора
-- Склонировать репозиторий
-```bash
-git clone https://github.com/tienddd/yamdb_final.git
-```
-- Выполнить вход на удаленный сервер
-- Установить docker на сервер:
-```bash
-apt install docker.io 
-```
+Нужны Docker с Compose и свободный порт 80. [Compose](infra/docker-compose.yaml) ожидает образ tienddd/yamdb:latest. Для локальной проверки соберите его из исходников.
 
-- Создать .env файл по предлагаемому выше шаблону. Обязательно изменить значения POSTGRES_USER и POSTGRES_PASSWORD
-- Для работы с Workflow добавить в Secrets GitHub переменные окружения для работы:
-    ```
-    DB_ENGINE=<django.db.backends.postgresql>
-    DB_NAME=<имя базы данных postgres>
-    DB_USER=<пользователь бд>
-    DB_PASSWORD=<пароль>
-    DB_HOST=<db>
-    DB_PORT=<5432>
-    
-    ```
-    Workflow состоит из четырёх шагов:
-     - Проверка кода на соответствие PEP8
-     - Сборка и публикация образа бекенда на DockerHub.
-     - Автоматический деплой на удаленный сервер.
-     - Отправка уведомления в телеграм-чат.
-- собрать и запустить контейнеры на сервере:
-```bash
-docker-compose up -d --build
-```
-- После успешной сборки выполнить следующие действия (только при первом деплое):
-    * провести миграции внутри контейнеров:
-    ```bash
-    docker-compose exec web python manage.py migrate
-    ```
-    * собрать статику проекта:
-    ```bash
-    docker-compose exec web python manage.py collectstatic --no-input
-    ```  
-    * Создать суперпользователя Django, после запроса от терминала ввести логин и пароль для суперпользователя:
-    ```bash
-    docker-compose exec web python manage.py createsuperuser
-    ```
+~~~bash
+git clone https://github.com/TiEnddd/yamdb-deployment.git
+cd yamdb-deployment
+docker build -t tienddd/yamdb:latest ./api_yamdb
+cd infra
+~~~
 
-### Команды для заполнения базы данными
-- Заполнить базу данными
-- Создать резервную копию данных:
-```bash
-docker-compose exec web python manage.py dumpdata > fixtures.json
-```
-* Пример POST-запроса<br/>   
-    Регистрация нового пользователя и получение `confirmation_code`. Доступно без токена.  
-    `POST http://127.0.0.1:8000/api/v1/auth/signup/`
-    ```json
-    {
-        "email": "user@example.com",
-        "username": "string"
-    }
-    ```
-* Пример ответа:
-    ```json
-    {
-        "email": "string",
-        "username": "string"
-    }
-    ```
-  В проекте настроен filebased способ отправки почты, confirmation_code будет находится в папке send_email базовой директории.
-* Получение JWT-токена в обмен на `username` и `confirmation_code`. Доступно без токена.  
-    `POST http://127.0.0.1:8000/api/v1/auth/token/`
-    ```json
-    {
-        "username": "string",
-        "confirmation_code": "string"
-    }
-    ```
-* Пример ответа:
-    ```json
-    {
-        "token": "string"
-    }
-    ```
-  В дальнейшем token передаётся в Header: Bearer
-* Создание отзыва к произведению. Необходим токен.  
-    `POST http://127.0.0.1:8000/api/v1/titles/{title_id}/reviews/`
-    ```json
-    {
-        "text": "string",
-        "score": 1
-    }
-    ```
-* Пример ответа:
-    ```json
-    {
-        "id": 0,
-        "text": "string",
-        "author": "string",
-        "score": 1,
-        "pub_date": "2019-08-24T14:15:22Z"
-    }
-    ```
+Создайте локальный файл .env в каталоге infra. Замените оба значения CHANGE_ME разными случайными строками. Не добавляйте файл в Git.
+
+~~~dotenv
+DB_ENGINE=django.db.backends.postgresql
+DB_NAME=postgres
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=CHANGE_ME
+DB_HOST=db
+DB_PORT=5432
+SECRET_KEY=CHANGE_ME
+~~~
+
+~~~bash
+docker compose up -d db
+docker compose exec db pg_isready -U postgres
+~~~
+
+Когда PostgreSQL ответит «accepting connections», запустите приложение.
+
+~~~bash
+docker compose up -d web nginx
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py collectstatic --noinput
+curl -i http://localhost/api/v1/titles/
+~~~
+
+[Документация API](http://localhost/redoc/) · [Код приложения](api_yamdb/)
+
+## Диагностика
+
+- При ошибке 502 проверьте состояние web и журнал прокси командой `docker compose logs --tail=80 web nginx`.
+- Если Django не видит базу, проверьте готовность PostgreSQL и значение DB_HOST. Из контейнера база доступна по имени db.
+- Для остановки используйте `docker compose stop`. PostgreSQL использует анонимный том. Перед пересозданием контейнеров сохраните резервную копию данных.
+
+## CI/CD
+
+[Workflow](.github/workflows/yamdb_workflow.yml) описывает проверку flake8 и pytest, публикацию образа в Docker Hub, деплой по SSH из master и уведомление в Telegram.
+
+Перед использованием на сервере согласуйте имя образа. Workflow публикует api_yamdb:latest в пространстве пользователя Docker Hub, а Compose запрашивает tienddd/yamdb:latest. Текущая конфигурация не гарантирует доставку новой сборки. Версии компонентов учебные, работоспособность внешнего сервера не подтверждена.
